@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}Resultado de Verificacion{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nota-aprobado {
+        background: #dcfce7;
+        border-left: 5px solid #16a34a;
+        border-radius: 8px;
+        padding: 1.2rem 1.5rem;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+    .nota-rechazado {
+        background: #fee2e2;
+        border-left: 5px solid #dc2626;
+        border-radius: 8px;
+        padding: 1.2rem 1.5rem;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+    .nota-icon { font-size: 1.8rem; flex-shrink: 0; }
+    .nota-texto h4 { font-size: 1rem; margin-bottom: 0.3rem; }
+    .nota-aprobado  .nota-texto h4 { color: #166534; }
+    .nota-rechazado .nota-texto h4 { color: #991b1b; }
+    .nota-texto p { font-size: 0.88rem; color: #374151; line-height: 1.6; }
+
+    .campo { margin-bottom: 1rem; }
+    .campo label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 0.3rem;
+    }
+    .campo .valor {
+        font-size: 0.95rem;
+        color: #111;
+        padding: 0.5rem 0.8rem;
+        background: #f8fafc;
+        border-radius: 6px;
+        border: 1px solid #e5e7eb;
+    }
+
+    .btn-disabled {
+        padding: 0.65rem 1.5rem;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        background: #d1d5db;
+        color: #9ca3af;
+        cursor: not-allowed;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto;">
+    <div class="card-header">
+        <h2>Resultado de Verificacion Telematica</h2>
+        <p>Revise el resultado y confirme su informacion.</p>
+    </div>
+
+    {% if estado == 'aprobado' %}
+    <div class="nota-aprobado">
+        <div class="nota-icon">&#10004;</div>
+        <div class="nota-texto">
+            <h4>Verificacion Aprobada</h4>
+            <p>Su identidad fue verificada correctamente por el gestor. Puede confirmar y guardar su informacion.</p>
+        </div>
+    </div>
+    {% else %}
+    <div class="nota-rechazado">
+        <div class="nota-icon">&#10060;</div>
+        <div class="nota-texto">
+            <h4>Verificacion Rechazada</h4>
+            <p>
+                Su identidad no pudo ser confirmada mediante verificacion telematica.<br>
+                <strong>Debe acercarse a cualquier agencia fisica del IESS</strong> para realizar
+                este tramite de forma presencial presentando su cedula de identidad original.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Datos del formulario (solo lectura) -->
+    <div class="form-row">
+        <div class="campo">
+            <label>Nombres</label>
+            <div class="valor">{{ formulario.nombres }}</div>
+        </div>
+        <div class="campo">
+            <label>Apellidos</label>
+            <div class="valor">{{ formulario.apellidos }}</div>
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="campo">
+            <label>Cedula de Identidad</label>
+            <div class="valor">{{ formulario.cedula }}</div>
+        </div>
+        <div class="campo">
+            <label>Telefono</label>
+            <div class="valor">{{ formulario.telefono|default:"—" }}</div>
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="campo">
+            <label>Correo Electronico</label>
+            <div class="valor">{{ formulario.correo|default:"—" }}</div>
+        </div>
+        <div class="campo">
+            <label>Direccion</label>
+            <div class="valor">{{ formulario.direccion|default:"—" }}</div>
+        </div>
+    </div>
+
+    <!-- Acciones -->
+    <div style="display:flex; justify-content:flex-end; gap:1rem; margin-top:1.5rem; border-top:1px solid #e5e7eb; padding-top:1.5rem;">
+        {% if estado == 'aprobado' %}
+            <form method="POST" action="{% url 'formulario_confirmar_guardar' formulario.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">
+                    &#10003; Confirmar y Guardar Informacion
+                </button>
+            </form>
+        {% else %}
+            <button class="btn-disabled" disabled>
+                &#128274; Guardar Informacion (No disponible)
+            </button>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+version: '3.9'
+
+# ─── Solo Jitsi ───────────────────────────────────────────────────────────────
+# Django corre localmente: python manage.py runserver
+# PostgreSQL corre en 192.168.114.168
+
+services:
+
+  jitsi_web:
+    image: jitsi/web:stable
+    container_name: jitsi_web
+    restart: unless-stopped
+    ports:
+      - "8443:443"
+    env_file: ./jitsi/.env
+    volumes:
+      - jitsi_web_config:/config
+    networks:
+      jitsi_net:
+        aliases:
+          - meet.jitsi
+    depends_on:
+      - jitsi_prosody
+
+  jitsi_prosody:
+    image: jitsi/prosody:stable
+    container_name: jitsi_prosody
+    restart: unless-stopped
+    env_file: ./jitsi/.env
+    expose:
+      - "5222"
+      - "5269"
+      - "5347"
+      - "5280"
+    volumes:
+      - jitsi_prosody_config:/config
+    networks:
+      jitsi_net:
+        aliases:
+          - xmpp.meet.jitsi
+          - auth.meet.jitsi
+          - muc.meet.jitsi
+          - internal-muc.meet.jitsi
+          - guest.meet.jitsi
+
+  jitsi_jicofo:
+    image: jitsi/jicofo:stable
+    container_name: jitsi_jicofo
+    restart: unless-stopped
+    env_file: ./jitsi/.env
+    depends_on:
+      - jitsi_prosody
+    networks:
+      jitsi_net:
+        aliases:
+          - jicofo.meet.jitsi
+
+  jitsi_jvb:
+    image: jitsi/jvb:stable
+    container_name: jitsi_jvb
+    restart: unless-stopped
+    ports:
+      - "10000:10000/udp"
+    env_file: ./jitsi/.env
+    depends_on:
+      - jitsi_prosody
+    networks:
+      jitsi_net:
+        aliases:
+          - jvb.meet.jitsi
+
+volumes:
+  jitsi_web_config:
+  jitsi_prosody_config:
+
+networks:
+  jitsi_net:
+    driver: bridge

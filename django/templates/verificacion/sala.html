@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}Videollamada de Verificacion{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sala-header {
+        background: white;
+        padding: 1.2rem 1.5rem;
+        border-radius: 10px;
+        margin-bottom: 1rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .sala-info h3 { color: #00529B; font-size: 1rem; }
+    .sala-info p  { color: #6b7280; font-size: 0.85rem; margin-top: 0.2rem; }
+
+    #jitsi-container {
+        width: 100%;
+        height: 560px;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        background: #111;
+        margin-bottom: 1rem;
+    }
+
+    .gestor-panel {
+        background: white;
+        border-radius: 10px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    .gestor-panel h4 {
+        color: #00529B;
+        margin-bottom: 1rem;
+        font-size: 1rem;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 0.7rem;
+    }
+    .btn-group { display: flex; gap: 0.8rem; margin-top: 1rem; flex-wrap: wrap; }
+    textarea.form-control { resize: vertical; min-height: 80px; }
+
+    .afiliado-info {
+        background: white;
+        border-radius: 10px;
+        padding: 1rem 1.5rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+        font-size: 0.88rem;
+        color: #6b7280;
+        text-align: center;
+    }
+
+    {% if sesion.estado == 'verificado' %}
+    .contrato-btn {
+        display: block;
+        margin: 1rem auto 0;
+        width: fit-content;
+    }
+    {% endif %}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1000px; margin: 0 auto;">
+
+    <!-- Header -->
+    <div class="sala-header">
+        <div class="sala-info">
+            <h3>Sesion #{{ sesion.pk }} &mdash; Verificacion Telematica</h3>
+            <p>
+                Afiliado: <strong>{{ sesion.formulario.nombres }} {{ sesion.formulario.apellidos }}</strong>
+                &nbsp;|&nbsp; CI: {{ sesion.formulario.cedula }}
+                &nbsp;|&nbsp; Estado: <span class="badge badge-{{ sesion.estado }}">{{ sesion.get_estado_display }}</span>
+            </p>
+        </div>
+        {% if user.es_gestor %}
+            <span class="badge badge-en_curso">Modo Gestor</span>
+        {% else %}
+            <span class="badge badge-pendiente">Afiliado</span>
+        {% endif %}
+    </div>
+
+    <!-- iFrame Jitsi -->
+    <div id="jitsi-container"></div>
+
+    <!-- Panel gestor -->
+    {% if user.es_gestor %}
+    <div class="gestor-panel">
+        <h4>Registrar Resultado de Verificacion</h4>
+        <p style="font-size:0.88rem; color:#6b7280; margin-bottom:1rem;">
+            Una vez verificada la identidad del afiliado, registre el resultado y cierre la llamada.
+        </p>
+        <form method="POST" action="{% url 'verificar_identidad' sesion.pk %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label>Observaciones</label>
+                <textarea name="observaciones" class="form-control"
+                    placeholder="Detalle el resultado de la verificacion..."></textarea>
+            </div>
+            <div class="btn-group">
+                <button type="submit" name="verificado" value="1" class="btn btn-success">
+                    &#10004; Identidad Verificada
+                </button>
+                <button type="submit" name="verificado" value="0" class="btn btn-danger">
+                    &#10008; Rechazar Verificacion
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% else %}
+    <!-- Info afiliado -->
+    <div class="afiliado-info">
+        {% if sesion.estado == 'verificado' %}
+            <p style="color:#16a34a; font-weight:600; margin-bottom:0.5rem;">&#10004; Identidad verificada correctamente</p>
+            <a href="{% url 'contrato_view' sesion.pk %}" class="btn btn-success contrato-btn">
+                Ver y Aceptar Contrato
+            </a>
+        {% else %}
+            <p>&#9203; Por favor permanezca en la videollamada. El gestor verificara su identidad en breve.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://localhost:8443/external_api.js"></script>
+<script>
+    const api = new JitsiMeetExternalAPI('localhost:8443', {
+        roomName:   '{{ sesion.sala_jitsi }}',
+        width:      '100%',
+        height:     560,
+        parentNode: document.getElementById('jitsi-container'),
+        userInfo: {
+            displayName: '{{ user.get_full_name|default:user.username }}'
+        },
+        configOverwrite: {
+            startWithAudioMuted: false,
+            startWithVideoMuted: false,
+            disableDeepLinking: true,
+            disableThirdPartyRequests: true,
+        },
+        interfaceConfigOverwrite: {
+            SHOW_JITSI_WATERMARK: false,
+            SHOW_BRAND_WATERMARK: false,
+            TOOLBAR_BUTTONS: [
+                'microphone', 'camera', 'hangup',
+                'chat', 'tileview', 'fullscreen'
+            ],
+        }
+    });
+
+    {% if not user.es_gestor %}
+    api.addEventListener('videoConferenceLeft', function() {
+        location.reload();
+    });
+
+    // Polling: revisa estado de la sesion cada 5 segundos
+    let yaRedirigido = false;
+    setInterval(function() {
+        if (yaRedirigido) return;
+        fetch('/verificacion/estado/{{ sesion.pk }}/')
+            .then(r => r.json())
+            .then(data => {
+                if (data.estado === 'verificado' && !yaRedirigido) {
+                    yaRedirigido = true;
+                    try { api.dispose(); } catch(e) {}
+                    document.getElementById('jitsi-container').innerHTML = '';
+                    window.location.href = '/formulario/confirmar/{{ sesion.formulario.pk }}/?estado=aprobado';
+                } else if (data.estado === 'rechazado' && !yaRedirigido) {
+                    yaRedirigido = true;
+                    try { api.dispose(); } catch(e) {}
+                    document.getElementById('jitsi-container').innerHTML = '';
+                    window.location.href = '/formulario/confirmar/{{ sesion.formulario.pk }}/?estado=rechazado';
+                }
+            })
+            .catch(() => {});
+    }, 5000);
+    {% endif %}
+</script>
+{% endblock %}

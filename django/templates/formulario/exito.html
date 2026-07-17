@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Informacion Guardada{% endblock %}
+
+{% block content %}
+<div class="card" style="text-align:center; padding: 3rem 2rem;">
+    <div style="font-size: 3.5rem; margin-bottom: 1rem;">✅</div>
+    <h2 style="color: #16a34a; margin-bottom: 0.5rem;">Informacion Guardada Correctamente</h2>
+    <p style="color: #6b7280; margin-bottom: 2rem;">
+        El formulario de <strong>{{ formulario.nombres }} {{ formulario.apellidos }}</strong>
+        ha sido registrado exitosamente.
+    </p>
+    <a href="{% url 'formulario_crear' %}" class="btn btn-primary">Nuevo Formulario</a>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Aceptar Contrato{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 650px; margin: 0 auto;">
+    <div class="card-header">
+        <h2>Aceptacion de Contrato</h2>
+        <p>Su identidad ha sido verificada. Revise y acepte el contrato para completar la actualizacion.</p>
+    </div>
+
+    <div style="background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; padding:1.5rem; margin-bottom:1.5rem;">
+        <h4 style="color:#00529B; margin-bottom:1rem; font-size:0.95rem;">CONTRATO DE ACTUALIZACION DE INFORMACION</h4>
+        <p style="font-size:0.88rem; color:#374151; line-height:1.7;">
+            Yo, <strong>{{ sesion.formulario.nombres }} {{ sesion.formulario.apellidos }}</strong>,
+            portador de la cedula de ciudadania <strong>N&deg; {{ sesion.formulario.cedula }}</strong>,
+            declaro que la informacion proporcionada en el presente formulario es veridica y exacta.
+        </p>
+        <br>
+        <p style="font-size:0.88rem; color:#374151; line-height:1.7;">
+            Autorizo al Instituto Ecuatoriano de Seguridad Social (IESS) a actualizar mis datos personales
+            en su base de datos institucional conforme a la informacion validada mediante verificacion
+            telematica realizada el dia <strong>{{ sesion.fecha_fin|date:"d/m/Y" }}</strong>,
+            con el gestor asignado.
+        </p>
+        <br>
+        <p style="font-size:0.88rem; color:#374151; line-height:1.7;">
+            Esta aceptacion tiene validez legal conforme a la Ley de Comercio Electronico,
+            Firmas Electronicas y Mensajes de Datos del Ecuador.
+        </p>
+    </div>
+
+    <div style="background:#fef9c3; border-radius:8px; border:1px solid #fde047; padding:1rem; margin-bottom:1.5rem; font-size:0.88rem; color:#854d0e;">
+        &#9888; Al aceptar este contrato, confirma que la informacion es correcta y autoriza su actualizacion en el sistema del IESS.
+    </div>
+
+    <form method="POST" action="{% url 'aceptar_contrato' sesion.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="acepta" value="1">
+        <div style="display:flex; justify-content:flex-end; gap:1rem;">
+            <a href="{% url 'formulario_crear' %}" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-success">&#10003; Acepto el Contrato</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

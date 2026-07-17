@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Panel Gestor - Verificacion Telematica{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat-card {
+        background: white;
+        border-radius: 10px;
+        padding: 1.2rem 1.5rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+        border-left: 4px solid #00529B;
+    }
+    .stat-card.verde    { border-left-color: #16a34a; }
+    .stat-card.amarillo { border-left-color: #eab308; }
+    .stat-num  { font-size: 2rem; font-weight: 800; color: #00529B; }
+    .stat-card.verde    .stat-num { color: #16a34a; }
+    .stat-card.amarillo .stat-num { color: #eab308; }
+    .stat-label { font-size: 0.82rem; color: #6b7280; margin-top: 0.2rem; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+        background: #f8fafc;
+        text-align: left;
+        padding: 0.75rem 1rem;
+        font-size: 0.82rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 2px solid #e5e7eb;
+    }
+    td { padding: 0.85rem 1rem; font-size: 0.9rem; border-bottom: 1px solid #f3f4f6; }
+    tr:hover td { background: #f8fafc; }
+    .empty { text-align: center; padding: 3rem; color: #9ca3af; }
+
+    .pulse {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        background: #16a34a;
+        border-radius: 50%;
+        margin-right: 6px;
+        animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+        0%   { box-shadow: 0 0 0 0 rgba(22,163,74,0.5); }
+        70%  { box-shadow: 0 0 0 8px rgba(22,163,74,0); }
+        100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+    }
+
+    .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+    }
+    .last-update {
+        font-size: 0.8rem;
+        color: #9ca3af;
+    }
+
+    .nueva-sesion {
+        animation: highlight 1s ease-in-out;
+    }
+    @keyframes highlight {
+        0%   { background: #dcfce7; }
+        100% { background: transparent; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Stats -->
+<div class="stats">
+    <div class="stat-card amarillo">
+        <div class="stat-num" id="stat-pendientes">{{ pendientes }}</div>
+        <div class="stat-label">Sesiones Pendientes</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-num" id="stat-en-curso">{{ en_curso }}</div>
+        <div class="stat-label">En Curso</div>
+    </div>
+    <div class="stat-card verde">
+        <div class="stat-num" id="stat-verificadas">{{ verificadas_hoy }}</div>
+        <div class="stat-label">Verificadas Hoy</div>
+    </div>
+</div>
+
+<!-- Tabla de sesiones -->
+<div class="card">
+    <div class="panel-header">
+        <div class="card-header" style="border:none; padding:0; margin:0;">
+            <h2>
+                <span class="pulse"></span>
+                Sesiones Activas
+            </h2>
+            <p>Se actualiza automaticamente cada 5 segundos.</p>
+        </div>
+        <span class="last-update" id="last-update">Actualizando...</span>
+    </div>
+
+    <div id="tabla-sesiones">
+        {% include 'verificacion/partials/tabla_sesiones.html' %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let sesionesActuales = new Set({{ ids_sesiones|safe }});
+    let audioCtx = null;
+
+    function tocarSonido() {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.4);
+        } catch(e) {}
+    }
+
+    function actualizarPanel() {
+        fetch('/gestor/panel/partial/')
+            .then(r => r.json())
+            .then(data => {
+                // Actualizar stats
+                document.getElementById('stat-pendientes').textContent  = data.pendientes;
+                document.getElementById('stat-en-curso').textContent    = data.en_curso;
+                document.getElementById('stat-verificadas').textContent = data.verificadas_hoy;
+
+                // Detectar sesiones nuevas
+                const nuevasIds = new Set(data.ids_sesiones);
+                const hayNuevas = data.ids_sesiones.some(id => !sesionesActuales.has(id));
+
+                if (hayNuevas) {
+                    tocarSonido();
+                }
+                sesionesActuales = nuevasIds;
+
+                // Actualizar tabla
+                document.getElementById('tabla-sesiones').innerHTML = data.html;
+
+                // Timestamp
+                const ahora = new Date();
+                document.getElementById('last-update').textContent =
+                    'Ultima actualizacion: ' + ahora.toLocaleTimeString('es-EC');
+            })
+            .catch(() => {
+                document.getElementById('last-update').textContent = 'Error al actualizar...';
+            });
+    }
+
+    // Actualizar cada 5 segundos
+    setInterval(actualizarPanel, 5000);
+
+    // Primera actualizacion al cargar
+    document.getElementById('last-update').textContent =
+        'Ultima actualizacion: ' + new Date().toLocaleTimeString('es-EC');
+</script>
+{% endblock %}
